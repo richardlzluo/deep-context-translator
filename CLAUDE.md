@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## What this is
 
-A native macOS menu-bar-only app (no Dock icon: `LSUIElement` + `.accessory` activation policy) (Swift, AppKit + SwiftUI, macOS 14+) that translates English text from any app into a chosen language with Anthropic Claude, using the surrounding text to choose the right meaning. It's a port of a Chrome extension (`~/workspace/deep_context_translate`). `docs/SPEC.md` holds the full spec, the decisions already made (§2), and the milestones M0–M7 (§12). Check the spec's "Status" line and the README's "Current milestone" to see where work stands. Keep both updated when a milestone changes.
+A native macOS menu-bar-only app (no Dock icon: `LSUIElement` + `.accessory` activation policy) (Swift, AppKit + SwiftUI, macOS 14+) that translates English text from any app into a chosen language with Anthropic Claude, using the surrounding text to choose the right meaning. It's a port of a Chrome extension (`~/workspace/deep_context_translate`). `docs/SPEC.md` holds the full spec, the decisions already made (§2), and the milestones M0–M7 (§12). Check the spec's "Status" line and the "Current milestone" line at the top of `docs/DEVELOPMENT.md` to see where work stands. Keep both updated when a milestone changes.
 
 ## Build workflow
 
@@ -16,10 +16,13 @@ xcodebuild -project DeepContextTranslator.xcodeproj -scheme DeepContextTranslato
   -derivedDataPath build/DerivedData -allowProvisioningUpdates build   # or `test`
 xcodebuild ... test -only-testing:DeepContextTranslatorTests/ContextExtractorTests/testSentenceAroundWord
 .venv/bin/python scripts/make_icons.py     # regenerate icons from imgs/icon.png (needs Pillow)
+scripts/package.sh                         # Release build (universal) → build/Package/DeepContextTranslator-<version>.dmg and .zip
+scripts/release.sh                         # package + `gh release create v<MARKETING_VERSION>`; needs a clean, pushed HEAD
 ```
+- There's no linter or formatter configured; the build and the unit tests are the checks.
 - Build and run the tests after every change, and report what passed.
 - The user usually runs the app from Xcode (⌘R), which builds into its own DerivedData. That copy is a separate entry in System Settings → Accessibility, so a grant on one doesn't cover the other.
-- Manual checks (Services menu, selecting text in other apps) still need the user. Give exact steps and what to look for. The README has a "What to check for Mx" checklist per milestone. Add a new one for each milestone, newest first.
+- Manual checks (Services menu, selecting text in other apps) still need the user. Give exact steps and what to look for. `docs/TESTING.md` has a "What to check for Mx" checklist per milestone. Add a new one for each milestone, newest first.
 - **Logs:** read them yourself with `/usr/bin/log show --last 10m --info --debug --style compact --predicate 'subsystem == "com.richardluo.DeepContextTranslator"'` (or `log stream`). Use the full path: in zsh, `log` is a built-in.
 - **Probing other apps:** VS Code (the terminal Claude runs in) has Accessibility permission, so small `swiftc` scripts in the scratchpad can inspect another app's AX tree directly. That's faster than guessing from app logs.
 - The user is new to macOS development. Explain Xcode, signing and permission steps plainly.
@@ -56,4 +59,4 @@ The flow is **Trigger → `TextAcquirer` → `TextTarget` → `LookupCoordinator
 
 - **Never simulate ⌘C or touch the clipboard** to get a selection (SPEC §15.1). Fall back to AX → word under cursor → OCR instead.
 - Logging uses `os.Logger` through `Log.<category>` (subsystem `com.richardluo.DeepContextTranslator`). Mark interpolated values you want to read in logs `privacy: .public`. The user debugs by pasting console lines back, so log *why* a path failed (e.g. which AX element/role exposed nothing), and keep those messages readable.
-- The README's troubleshooting notes, e.g. on the Services menu cache (`/System/Library/CoreServices/pbs -update`) and on re-granting Accessibility after the signature changes, are the user-facing record. Update them when behaviour changes.
+- The README is for people using the app (install, usage, settings, costs, privacy). Build steps go in `docs/DEVELOPMENT.md`. The README's troubleshooting section, e.g. on the Services menu cache (`/System/Library/CoreServices/pbs -update`) and on re-granting Accessibility after the signature changes, is the user-facing record. Update it when behaviour changes.
