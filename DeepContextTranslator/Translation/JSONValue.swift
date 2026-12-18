@@ -37,6 +37,41 @@ indirect enum JSONValue: Equatable {
         return nil
     }
 
+    /// Sets `key` on an object, keeping its place if it's already there. Does nothing to other values.
+    mutating func set(_ key: String, _ value: JSONValue) {
+        guard case .object(var pairs) = self else { return }
+        if let i = pairs.firstIndex(where: { $0.0 == key }) {
+            pairs[i].1 = value
+        } else {
+            pairs.append((key, value))
+        }
+        self = .object(pairs)
+    }
+
+    /// Converts a `JSONSerialization` result. Object keys come out sorted, since their order is lost.
+    init(any value: Any) {
+        switch value {
+        case let s as String:
+            self = .string(s)
+        case let n as NSNumber:
+            self = CFGetTypeID(n) == CFBooleanGetTypeID() ? .bool(n.boolValue) : .number(n.doubleValue)
+        case let items as [Any]:
+            self = .array(items.map(JSONValue.init(any:)))
+        case let dict as [String: Any]:
+            self = .object(dict.keys.sorted().map { ($0, JSONValue(any: dict[$0]!)) })
+        default:
+            self = .null
+        }
+    }
+
+    /// Parses JSON text. Nil if it isn't valid JSON.
+    init?(parsing text: String) {
+        guard let object = try? JSONSerialization.jsonObject(with: Data(text.utf8), options: [.fragmentsAllowed]) else {
+            return nil
+        }
+        self.init(any: object)
+    }
+
     func serialized() -> String {
         var out = ""
         write(to: &out)

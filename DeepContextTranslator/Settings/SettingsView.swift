@@ -135,6 +135,9 @@ struct SettingsView: View {
                     }
                 }
                 Toggle("Show explanation by default", isOn: $settings.showExplanationByDefault)
+                Toggle("Open the follow-up chat with every lookup", isOn: $settings.opensChatAutomatically)
+                    .help("Opens the Ask drawer beside the translation, so you can type a question at once. "
+                          + "When it's off, click Ask in the panel's header.")
             } header: {
                 Text("Translation")
             } footer: {

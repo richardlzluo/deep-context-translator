@@ -3,6 +3,39 @@
 What to check by hand after each milestone or feature, newest first. Build and run the app from Xcode first
 (see [DEVELOPMENT.md](DEVELOPMENT.md)). Paste console lines back when something doesn't match.
 
+## What to check for the follow-up chat
+
+1. **Settings → Translation → Open the follow-up chat with every lookup** is on by default.
+   - [ ] Look up a word: the panel opens full height with the drawer already open and the cursor in the question field.
+   - [ ] Type a question while the translation is still being written and press Return: it shows "Thinking…" and is
+     answered once the translation is done.
+   - [ ] Without typing anything, click in another app: the panel closes as before. After typing, it stays open.
+   - [ ] With no API key, the lookup fails and the drawer closes by itself.
+   - [ ] Turn the setting off: the next lookup opens without the drawer; **Ask** appears in the orange header, left
+     of ✕, once the answer is complete.
+   - [ ] Click **Ask**: a drawer opens on the right of the translation, which doesn't move. The panel grows to its full
+     height. The question field has the cursor, and typing works while the app you're reading stays frontmost.
+   - [ ] Near the right edge of the screen, the drawer is still on the right: the whole panel moves left to make room.
+   - [ ] Drag the panel's right (or bottom) edge: the chat widens (or grows taller) with it, with no blank area. The next
+     lookup opens at that size. Without the chat open the panel can't be resized.
+   - [ ] Click **Ask** again: the drawer closes and the panel goes back to its size.
+2. Ask questions.
+   - [ ] Click a suggestion (*Give me more examples*): it's sent at once. "Thinking…" shows, then the answer streams in.
+     Console: `Follow-up question 1 with claude-haiku-5-5`, then `Chat (claude-haiku-5-5): … searches, stop: end_turn`.
+   - [ ] Ask something that refers to the earlier answer ("and a more formal one?"): the reply follows on from it.
+   - [ ] Ask something that needs the web ("who first used this phrase in a song?" or recent slang): "Searching the web
+     for “…”" shows, then the answer with a **Sources** list. Clicking a source opens it in the browser. Console:
+     `1 searches`. Then ask another question: it must not fail (search results are sent back with it).
+   - [ ] Write in your own language: Claude answers in it.
+   - [ ] Press the stop button during an answer: it stops and says "Stopped"; the next question still works.
+   - [ ] **↺** (top of the drawer) clears the conversation.
+3. Closing.
+   - [ ] With a question asked or typed, clicking in another app doesn't close the panel; Esc and ✕ do.
+   - [ ] With the drawer closed, a click outside closes the panel as before.
+   - [ ] A new lookup starts a new, empty chat (drawer open or closed according to the setting).
+4. - [ ] Settings → Translation → Model = Opus: the chat uses `claude-opus-5-5` too.
+5. - [ ] Dark mode: the drawer is a warm dark brown and the text is readable.
+
 ## What to check for automatic updates
 
 Setup: install the current version from its DMG into Applications (see [Package and install](DEVELOPMENT.md#package-and-install)).
