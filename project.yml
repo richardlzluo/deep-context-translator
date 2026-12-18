@@ -34,7 +34,7 @@ targets:
         LSMinimumSystemVersion: "14.0"
         LSApplicationCategoryType: public.app-category.education
         NSPrincipalClass: NSApplication
-        NSHumanReadableCopyright: "Personal build"
+        NSHumanReadableCopyright: "© 2026 Richard Luo. MIT License."
         # Menu bar only: no Dock icon, not in the app switcher.
         LSUIElement: true
         # Adds "Deep Context Translate" to the Services menu for selected text.
