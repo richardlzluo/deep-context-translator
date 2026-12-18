@@ -119,15 +119,13 @@ struct PanelView: View {
                     .controlSize(.mini)
                     .help("Still writing…")
             }
-            Button(action: model.onClose) {
-                Image(systemName: "xmark")
-                    .font(.system(size: 10, weight: .bold))
-                    .foregroundStyle(.white)
-                    .frame(width: 20, height: 20)
-                    .background(.white.opacity(0.18), in: Circle())
-            }
-            .buttonStyle(.plain)
-            .help("Close (Esc)")
+            Image(systemName: "xmark")
+                .font(.system(size: 10, weight: .bold))
+                .foregroundStyle(.white)
+                .frame(width: 20, height: 20)
+                .background(.white.opacity(0.18), in: Circle())
+                .clickable("Close", action: model.onClose)
+                .help("Close (Esc)")
         }
         .padding(.horizontal, 18)
         .padding(.top, 14)
@@ -160,9 +158,13 @@ struct PanelView: View {
                     Label(message, systemImage: "exclamationmark.triangle.fill")
                         .foregroundStyle(.red)
                     if showSettings {
-                        Button("Open Settings", action: model.onOpenSettings)
-                            .buttonStyle(.borderedProminent)
-                            .tint(Brand.band)
+                        Text("Open Settings")
+                            .font(.callout.weight(.medium))
+                            .foregroundStyle(.white)
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 4)
+                            .background(Brand.band, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+                            .clickable("Open Settings", action: model.onOpenSettings)
                     }
                 }
             case .loaded(let result):
@@ -218,20 +220,15 @@ private struct ResultView: View {
 
             if result.structure != nil || result.explanation != nil {
                 VStack(alignment: .leading, spacing: 10) {
-                    Button {
-                        showExplanation.toggle()
-                    } label: {
-                        HStack(spacing: 5) {
-                            Image(systemName: "chevron.right")
-                                .font(.system(size: 9, weight: .bold))
-                                .rotationEffect(.degrees(showExplanation ? 90 : 0))
-                            Text("Structure and explanation")
-                                .font(.callout.weight(.semibold))
-                        }
-                        .foregroundStyle(Brand.ink)
-                        .contentShape(Rectangle())
+                    HStack(spacing: 5) {
+                        Image(systemName: "chevron.right")
+                            .font(.system(size: 9, weight: .bold))
+                            .rotationEffect(.degrees(showExplanation ? 90 : 0))
+                        Text("Structure and explanation")
+                            .font(.callout.weight(.semibold))
                     }
-                    .buttonStyle(.plain)
+                    .foregroundStyle(Brand.ink)
+                    .clickable("Structure and explanation") { showExplanation.toggle() }
                     .accessibilityValue(showExplanation ? "Expanded" : "Collapsed")
 
                     if showExplanation {
@@ -286,7 +283,7 @@ private struct SpeakButton: View {
     let text: String
 
     var body: some View {
-        Button { speaker.toggle(text) } label: {
+        Group {
             if speaker.isLoading {
                 ProgressView().controlSize(.mini)
             } else {
@@ -295,7 +292,7 @@ private struct SpeakButton: View {
                     .foregroundStyle(.white.opacity(0.9))
             }
         }
-        .buttonStyle(.plain)
+        .clickable(speaker.isSpeaking || speaker.isLoading ? "Stop" : "Read aloud") { speaker.toggle(text) }
         .help(speaker.isSpeaking || speaker.isLoading ? "Stop" : "Read aloud")
     }
 }
@@ -326,5 +323,19 @@ private struct ContentHeightKey: PreferenceKey {
     static var defaultValue: CGFloat = 0
     static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {
         value = max(value, nextValue())
+    }
+}
+
+extension View {
+    /// A click target that is not a SwiftUI `Button`. The panel is key (so Esc works), and
+    /// SwiftUI then focuses its buttons, drawing a ring and putting them in the Tab order,
+    /// even with `.focusable(false)`. A tap gesture never takes focus. VoiceOver still sees a button.
+    func clickable(_ label: String, action: @escaping () -> Void) -> some View {
+        contentShape(Rectangle())
+            .onTapGesture(perform: action)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(label)
+            .accessibilityAddTraits(.isButton)
+            .accessibilityAction(.default, action)
     }
 }
