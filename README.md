@@ -387,3 +387,7 @@ To regenerate them after changing that image:
 python3 -m venv .venv && .venv/bin/pip install pillow   # first time only
 .venv/bin/python scripts/make_icons.py
 ```
+
+## License
+
+[MIT](LICENSE).
