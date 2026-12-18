@@ -124,6 +124,67 @@ enum PromptBuilder {
     }
 }
 
+// MARK: - Follow-up chat
+
+extension PromptBuilder {
+    /// The system prompt for follow-up questions: what the learner looked up, where it came from,
+    /// and the answer the panel shows. `original` is the text as shown (for OCR, as Claude read it).
+    static func chatSystem(for target: TextTarget, original: String, result: TranslationResult,
+                           targetLanguage lang: String) -> String {
+        var lookup: [String] = []
+        if let broader = target.broaderContext.nonEmpty {
+            lookup.append("Surrounding text\(target.source == .ocr ? " (read from the screen, may contain mistakes)" : ""):\n\"\"\"\n\(broader)\n\"\"\"")
+        } else if let nearby = target.nearbyContext.nonEmpty {
+            lookup.append("Surrounding text:\n\"\"\"\n\(nearby)\n\"\"\"")
+        }
+        if let sentence = target.sentence.nonEmpty {
+            lookup.append("Sentence containing the selection:\n\"\"\"\n\(sentence)\n\"\"\"")
+        }
+        lookup.append("Selected text:\n\"\"\"\n\(original)\n\"\"\"")
+
+        var answer = ["Translation: \(result.translation)"]
+        if let ipa = result.ipa { answer.append("Pronunciation: \(ipa)\(result.webster.map { "  \($0)" } ?? "")") }
+        if let sentence = result.sentenceTranslation { answer.append("Sentence translation: \(sentence)") }
+        for phrase in result.phrases {
+            answer.append("Phrase: \(phrase.phrase) — \(phrase.meaning)\(phrase.usage.isEmpty ? "" : " (\(phrase.usage))")")
+        }
+        if let structure = result.structure { answer.append("Structure:\n\(structure)") }
+        if let explanation = result.explanation { answer.append("Explanation: \(explanation)") }
+
+        return """
+        You are a friendly English tutor for a learner whose language is \(lang).
+        The learner looked up some English text and was shown the translation and notes below. \
+        Now they are asking follow-up questions about it, for example other meanings, more examples, \
+        how formal it is, the grammar, or where an expression comes from.
+
+        How to answer:
+        - Reply in the language the learner writes in. When you reply in English, use simple English \
+        (around CEFR B1) and add \(lang) where it helps.
+        - Be brief: your answer appears in a small side panel. Use a few sentences or a short list. \
+        Use **bold** for the words you are explaining. No headings or tables.
+        - If the learner shows that the translation below was wrong, say so plainly and give the right one.
+        - You can search the web. Do it only when the question needs facts you aren't sure of, such as \
+        a recent name, product, event, quotation or new slang. Don't search for ordinary grammar or vocabulary.
+
+        What the learner looked up:
+        \(lookup.joined(separator: "\n\n"))
+
+        What the panel showed them:
+        \(answer.joined(separator: "\n"))
+        """
+    }
+
+    /// One user turn of the chat history.
+    static func chatUserMessage(_ text: String) -> JSONValue {
+        ["role": "user", "content": [["type": "text", "text": .string(text)]]]
+    }
+
+    /// One assistant turn of the chat history: the answer's content blocks, unchanged.
+    static func chatAssistantMessage(_ content: [JSONValue]) -> JSONValue {
+        ["role": "assistant", "content": .array(content)]
+    }
+}
+
 private extension Optional where Wrapped == String {
     /// nil if the string is nil or only whitespace.
     var nonEmpty: String? {

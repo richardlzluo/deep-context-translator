@@ -170,6 +170,15 @@ Runs before any text is read for the hold key, and before context is gathered fo
   - Footer: source badge (Selection / Under cursor / OCR) and a ⚙︎ button
 - States: loading (skeleton), error (message plus a link to fix it, e.g. *Open Settings* for a 401), no API key (opens onboarding).
 - Closes on Esc (event monitors), a click outside it, or a new lookup.
+- **Follow-up chat** (added 2026-12-18, design C of the sketches): an **Ask** button in the header opens a 360 pt
+  drawer to the right of the translation, always (near the screen's right edge the whole panel moves left). The panel
+  goes to its full height. Claude gets the lookup (selection, sentence, context) and the answer in the system prompt,
+  uses the translation model, and may use the web search server tool (`web_search_20260318`, direct calls, at most
+  3 per question); cited sources are listed under the answer. Answers stream. A new lookup starts a new chat.
+  With the drawer open the panel is resizable; the drawer takes the extra width, and the size is kept until quit.
+  Setting *Open the follow-up chat with every lookup* (default on) opens the drawer with the panel; a question asked
+  before the translation is done waits for it. Once the learner has typed or asked something, clicks in other apps
+  don't close the panel.
 
 ## 9. TTS
 **Open:** the extension used OpenAI `tts-1`, but the app now uses Anthropic, which has no text-to-speech API. Decide in M6: macOS's built-in voices (`AVSpeechSynthesizer`, free and offline) or a separate TTS service. Originally planned: Played with `AVAudioPlayer`. In-memory cache of the last 50 clips. A button shows a spinner while loading, and tapping it again stops playback.

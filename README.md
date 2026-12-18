@@ -19,6 +19,8 @@ A small panel opens next to the word, without taking focus from the app you're i
 - **The whole sentence**, translated
 - **Phrases & idioms** the word is part of, even when they're split up (*turned the offer **down***)
 - **Structure & explanation**: how the sentence is put together and why the word means what it does here
+- **A follow-up chat** beside the translation, for questions like *"more examples?"* or *"is this formal?"*. Claude
+  can search the web when it needs to (see [Asking follow-up questions](#asking-follow-up-questions))
 
 The answer appears gradually as Claude writes it, translation first.
 
@@ -63,7 +65,8 @@ Put the mouse pointer on a word and hold **⌥ Option**, left or right, for abou
 select anything. The window you point at doesn't even have to be in front.
 
 - **A phrase:** select it first, then point at the selection and hold.
-- **Close the panel:** press Esc, click ✕, or click anywhere else.
+- **Close the panel:** press Esc, click ✕, or click anywhere else. (Once you've started a follow-up chat, clicking
+  elsewhere no longer closes it, so you can reread the page.)
 - Quick taps of ⌥, and ⌥ used in shortcuts or for typing accented letters (⌥E), are ignored.
 
 You can change the key (⌥, ⌘, ⌃ or ⇧, left or right) and how long to hold it (0.2–1 second) under **Hold Key**.
@@ -79,6 +82,33 @@ the right-click menu. You can give it a keyboard shortcut in System Settings →
 
 Copy some text, then click the menu bar icon → **Translate Clipboard**. This translates the text alone, without the
 text around it.
+
+## Asking follow-up questions
+
+The panel opens with a chat beside the translation, on the right. Type a question and press Return, or click one
+of the suggestions. For example:
+
+- *Give me more examples* / *Is it formal or casual?* / *Are there other meanings?*
+- *Why not "refuse" here?* / *Where does this idiom come from?*
+- *Explain the grammar again, more simply*, or a question in your own language
+
+Claude already knows the text you looked up, the sentence and page around it, and the answer it gave, so you don't
+need to repeat them. It answers in the language you write in, and keeps answers short.
+
+- **Web search:** when a question needs facts Claude isn't sure of (a recent name, a quotation, new slang), it
+  searches the web. You'll see *Searching the web for "…"*, and the pages it used are listed under the answer as
+  **Sources**; click one to open it. It searches at most three times per question.
+- **Start early:** you can type while the translation is still being written. The question is answered once the
+  translation is done.
+- **Stop or start over:** the ■ button stops an answer; **↺** at the top of the chat clears it. Each new lookup
+  starts a new chat.
+- **Make it bigger:** drag the panel's edges. The chat takes the extra room, and the panel keeps that size until you
+  quit the app.
+- **Don't want it every time?** Turn off Settings → **Translation** → **Open the follow-up chat with every lookup**.
+  The panel then opens with the translation alone, and an **Ask** button in its orange header opens the chat when
+  you want it.
+
+Follow-up questions use the same Claude model as the translation (Settings → **Translation** → **Model**).
 
 ## Reading text from the screen (OCR)
 
@@ -130,7 +160,7 @@ Open Settings from the menu bar icon → **Settings…**
 | **Google Cloud (optional)** | Key for Google Cloud Vision and Text-to-Speech |
 | **General** | Open at login |
 | **Updates** | Check for updates automatically, Check Now |
-| **Translation** | Target language, Claude model, whether *Structure & explanation* starts expanded |
+| **Translation** | Target language, Claude model, whether *Structure & explanation* starts expanded, whether the follow-up chat opens with every lookup |
 | **Hold Key** | Which key to hold, and for how long |
 | **Reading Text from the Screen (OCR)** | OCR engine |
 | **Speech** | Voice engine and voice |
@@ -146,10 +176,16 @@ You pay Anthropic (and Google, if you use it) directly. You can see what you've 
 | **Claude Haiku 5.5** (default) | $0.10 / $0.50 | a tenth of a cent |
 | **Claude Opus 5.5** | $4 / $20 | about a cent, and a little slower |
 
+Follow-up questions use the same model and cost about as much as a lookup each, a little more as the chat grows.
+When Claude searches the web for an answer, Anthropic charges $10 per 1,000 searches (one cent each), plus the
+search results it reads as input tokens. It searches at most three times per question, and only when it needs to.
+
 ## Privacy
 
 - To translate, the app sends the word or phrase and the text around it (up to a few thousand characters of the page
   or document you're reading) to Anthropic.
+- Follow-up questions are sent to Anthropic along with the text you looked up and its translation. When Claude
+  searches the web, it sends search terms it writes itself to Anthropic's search provider.
 - With the Apple Vision engine, screen pictures never leave your Mac. With Google Cloud Vision or Claude, a picture of
   the area around the pointer (about 900×400 points) is sent to that company, only for OCR lookups.
 - Your API keys are kept in the macOS Keychain. The app never touches your clipboard, except when you choose
@@ -172,6 +208,15 @@ checks that it's signed by the same developer, installs it and relaunches. You c
 **Chrome, VS Code, Slack and other Chromium or Electron apps**
 They hide their text from other apps until asked. The app asks when you switch to one, so the first lookup right
 after one starts may take a second or two longer.
+
+**The follow-up chat can't search the web**
+If the chat answers but never searches, web search may be turned off for your Anthropic organization. An admin can
+turn it on in the Claude Console under [Settings → Capabilities](https://platform.claude.com/settings/capabilities).
+The chat works without it; Claude then answers from what it knows.
+
+**There's no chat or Ask button**
+With the chat turned off in Settings, **Ask** appears in the header once the translation has finished. If the lookup
+failed (for example, no API key), the chat closes, since there's nothing to ask about yet.
 
 **OCR does nothing**
 - Settings → **Permissions** should say *Screen Recording: allowed*. macOS only applies this permission after the app

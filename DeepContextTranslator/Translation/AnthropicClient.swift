@@ -12,6 +12,8 @@ enum TranslationError: LocalizedError {
     case unsupportedResponseFormat
     /// HTTP 429 or 529, or an overloaded error mid-stream.
     case busy
+    /// The organization has turned web search off. The chat then asks again without it.
+    case webSearchUnavailable
 
     var errorDescription: String? {
         switch self {
@@ -35,6 +37,8 @@ enum TranslationError: LocalizedError {
             return "The model does not support structured output."
         case .busy:
             return "Claude is busy right now. Try again in a moment."
+        case .webSearchUnavailable:
+            return "Web search is turned off for this API key's organization."
         }
     }
 
@@ -119,6 +123,52 @@ struct AnthropicClient {
 
     private func send(_ messages: PromptBuilder.Messages, model: ClaudeModel, options: Options,
                       onPartial: PartialHandler) async throws -> TranslationResult {
+        Log.translation.debug("System prompt:\n\(messages.system, privacy: .public)")
+        Log.translation.debug("User prompt:\n\(messages.user, privacy: .public)")
+        if let png = messages.imagePNG {
+            Log.translation.info("Sending a \(png.count / 1024) KB screenshot with the request")
+        }
+
+        let started = Date()
+        let bytes = try await openStream(Self.requestBody(for: messages, model: model, options: options),
+                                         structured: options.structured)
+
+        var stream = SSEAccumulator()
+        var lastShown: TranslationResult?
+        var firstTextAt: Date?
+        do {
+            for try await line in bytes.lines {
+                try Task.checkCancellation()
+                guard try stream.consume(line: line) else { continue }
+                if firstTextAt == nil { firstTextAt = Date() }
+                if let partial = TranslationResult.parsePartial(stream.text), partial != lastShown {
+                    lastShown = partial
+                    await onPartial(partial)
+                }
+            }
+        } catch {
+            throw Self.streamError(error)
+        }
+
+        let firstText = firstTextAt.map { String(format: "%.2f s", $0.timeIntervalSince(started)) } ?? "never"
+        let total = String(format: "%.2f s", Date().timeIntervalSince(started))
+        Log.translation.info("Claude (\(stream.model ?? "?", privacy: .public), \(stream.speed ?? "?", privacy: .public) speed): \(stream.inputTokens) input, \(stream.outputTokens) output tokens, stop: \(stream.stopReason ?? "?", privacy: .public); first text after \(firstText, privacy: .public), done after \(total, privacy: .public)")
+        if stream.sawFallback {
+            Log.translation.info("A safety classifier declined and a fallback model answered")
+        }
+        if stream.stopReason == "refusal" { throw TranslationError.refused }
+        guard !stream.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+            throw TranslationError.emptyResponse
+        }
+        Log.translation.debug("Raw LLM output:\n\(stream.text, privacy: .public)")
+        return TranslationResult.parse(stream.text)
+    }
+
+    /// Sends a request and returns the response stream, once the status says it succeeded.
+    /// `structured`: a 400 about the schema becomes `.unsupportedResponseFormat`.
+    /// `webSearch`: a 400 about web search (turned off for the organization) becomes `.webSearchUnavailable`.
+    func openStream(_ body: JSONValue, structured: Bool = false,
+                    webSearch: Bool = false) async throws -> URLSession.AsyncBytes {
         var request = URLRequest(url: URL(string: "https://api.anthropic.com/v1/messages")!)
         request.httpMethod = "POST"
         request.timeoutInterval = 90
@@ -128,15 +178,8 @@ struct AnthropicClient {
         if model.supportsServerSideFallback {
             request.setValue(Self.fallbackBeta, forHTTPHeaderField: "anthropic-beta")
         }
-        request.httpBody = Data(Self.requestBody(for: messages, model: model, options: options).serialized().utf8)
+        request.httpBody = Data(body.serialized().utf8)
 
-        Log.translation.debug("System prompt:\n\(messages.system, privacy: .public)")
-        Log.translation.debug("User prompt:\n\(messages.user, privacy: .public)")
-        if let png = messages.imagePNG {
-            Log.translation.info("Sending a \(png.count / 1024) KB screenshot with the request")
-        }
-
-        let started = Date()
         let bytes: URLSession.AsyncBytes
         let response: URLResponse
         do {
@@ -152,50 +195,30 @@ struct AnthropicClient {
         guard (200..<300).contains(http.statusCode) else {
             var data = Data()
             for try await byte in bytes { data.append(byte) }
-            let message = Self.apiErrorMessage(from: data) ?? "Translation failed with status \(http.statusCode)."
+            let message = Self.apiErrorMessage(from: data) ?? "Claude request failed with status \(http.statusCode)."
             Log.translation.error("Anthropic HTTP \(http.statusCode): \(message, privacy: .public)")
             if http.statusCode == 401 { throw TranslationError.invalidAPIKey }
             if http.statusCode == 429 || http.statusCode == 529 { throw TranslationError.busy }
-            if options.structured, http.statusCode == 400,
+            if structured, http.statusCode == 400,
                message.localizedCaseInsensitiveContains("output_config")
                 || message.localizedCaseInsensitiveContains("schema") {
                 throw TranslationError.unsupportedResponseFormat
             }
+            if webSearch, http.statusCode == 400,
+               message.localizedCaseInsensitiveContains("web search")
+                || message.localizedCaseInsensitiveContains("web_search") {
+                throw TranslationError.webSearchUnavailable
+            }
             throw TranslationError.api(message)
         }
+        return bytes
+    }
 
-        var stream = SSEAccumulator()
-        var lastShown: TranslationResult?
-        var firstTextAt: Date?
-        do {
-            for try await line in bytes.lines {
-                try Task.checkCancellation()
-                guard try stream.consume(line: line) else { continue }
-                if firstTextAt == nil { firstTextAt = Date() }
-                if let partial = TranslationResult.parsePartial(stream.text), partial != lastShown {
-                    lastShown = partial
-                    await onPartial(partial)
-                }
-            }
-        } catch let error as TranslationError {
-            throw error
-        } catch {
-            if error is CancellationError || (error as? URLError)?.code == .cancelled { throw CancellationError() }
-            throw TranslationError.network(error.localizedDescription)
-        }
-
-        let firstText = firstTextAt.map { String(format: "%.2f s", $0.timeIntervalSince(started)) } ?? "never"
-        let total = String(format: "%.2f s", Date().timeIntervalSince(started))
-        Log.translation.info("Claude (\(stream.model ?? "?", privacy: .public), \(stream.speed ?? "?", privacy: .public) speed): \(stream.inputTokens) input, \(stream.outputTokens) output tokens, stop: \(stream.stopReason ?? "?", privacy: .public); first text after \(firstText, privacy: .public), done after \(total, privacy: .public)")
-        if stream.sawFallback {
-            Log.translation.info("A safety classifier declined and a fallback model answered")
-        }
-        if stream.stopReason == "refusal" { throw TranslationError.refused }
-        guard !stream.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
-            throw TranslationError.emptyResponse
-        }
-        Log.translation.debug("Raw LLM output:\n\(stream.text, privacy: .public)")
-        return TranslationResult.parse(stream.text)
+    /// Maps an error thrown while reading the stream.
+    static func streamError(_ error: Error) -> Error {
+        if error is TranslationError { return error }
+        if error is CancellationError || (error as? URLError)?.code == .cancelled { return CancellationError() }
+        return TranslationError.network(error.localizedDescription)
     }
 
     private static func apiErrorMessage(from data: Data) -> String? {

@@ -3,6 +3,12 @@ import SwiftUI
 
 /// Colours taken from the app icon: white on orange.
 enum Brand {
+    /// The chat drawer: a little lighter than the panel body.
+    static let drawer = Color(nsColor: NSColor(name: nil) { appearance in
+        appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
+            ? NSColor(srgbRed: 0.21, green: 0.14, blue: 0.10, alpha: 1)
+            : NSColor(srgbRed: 1.0, green: 0.965, blue: 0.937, alpha: 1)
+    })
     /// The icon's orange, used for the arc motif.
     static let orange = Color(red: 252 / 255, green: 123 / 255, blue: 39 / 255)
     /// A deeper orange for the header band, dark enough for white text on it.
@@ -27,6 +33,29 @@ struct PanelView: View {
     @State private var bodyHeight: CGFloat = 0
 
     var body: some View {
+        HStack(spacing: 0) {
+            translationColumn
+            if model.isChatOpen {
+                drawerRule
+                ChatDrawer(model: model)
+            }
+        }
+        // Fill the window and keep the content pinned to the top. The window's size comes
+        // from PanelController, which animates it; sizing the view here too would make the
+        // content jump a frame ahead of the window.
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .background(Brand.paper)
+        .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .tint(Brand.ink)
+        .onPreferenceChange(HeaderHeightKey.self) { headerHeight = $0; updateHeight() }
+        .onPreferenceChange(ContentHeightKey.self) { bodyHeight = $0; updateHeight() }
+    }
+
+    private var drawerRule: some View {
+        Rectangle().fill(Brand.ink.opacity(0.2)).frame(width: 1)
+    }
+
+    private var translationColumn: some View {
         VStack(spacing: 0) {
             // The header stays put while a long answer scrolls under it.
             header
@@ -47,15 +76,8 @@ struct PanelView: View {
                     })
             }
         }
-        // Fill the window and keep the content pinned to the top. The window's height comes
-        // from PanelController, which animates it; sizing the view here too would make the
-        // content jump a frame ahead of the window.
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        .background(Brand.paper)
-        .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
-        .tint(Brand.ink)
-        .onPreferenceChange(HeaderHeightKey.self) { headerHeight = $0; updateHeight() }
-        .onPreferenceChange(ContentHeightKey.self) { bodyHeight = $0; updateHeight() }
+        .frame(width: PanelLayout.width)
+        .frame(maxHeight: .infinity, alignment: .top)
     }
 
     private func updateHeight() {
@@ -118,6 +140,9 @@ struct PanelView: View {
                 ProgressView()
                     .controlSize(.mini)
                     .help("Still writing…")
+            }
+            if model.canChat || model.isChatOpen {
+                ChatToggle(isOpen: model.isChatOpen, action: model.onToggleChat)
             }
             Image(systemName: "xmark")
                 .font(.system(size: 10, weight: .bold))

@@ -8,6 +8,7 @@ final class SettingsStore: ObservableObject {
     private enum Keys {
         static let targetLanguage = "targetLanguage"
         static let showExplanationByDefault = "showExplanationByDefault"
+        static let opensChatAutomatically = "opensChatAutomatically"
         static let holdKey = "holdKey"
         static let holdTimeMilliseconds = "holdTimeMilliseconds"
         static let ocrEngine = "ocrEngine"
@@ -32,6 +33,10 @@ final class SettingsStore: ObservableObject {
 
     @Published var showExplanationByDefault: Bool {
         didSet { defaults.set(showExplanationByDefault, forKey: Keys.showExplanationByDefault) }
+    }
+    /// Open the follow-up chat drawer with every lookup.
+    @Published var opensChatAutomatically: Bool {
+        didSet { defaults.set(opensChatAutomatically, forKey: Keys.opensChatAutomatically) }
     }
 
     /// The modifier key to hold for a lookup (SPEC §3.2).
@@ -100,6 +105,7 @@ final class SettingsStore: ObservableObject {
         self.keychain = keychain
         targetLanguage = defaults.string(forKey: Keys.targetLanguage) ?? LanguageList.defaultLanguage
         showExplanationByDefault = defaults.object(forKey: Keys.showExplanationByDefault) as? Bool ?? true
+        opensChatAutomatically = defaults.object(forKey: Keys.opensChatAutomatically) as? Bool ?? true
         holdKey = defaults.string(forKey: Keys.holdKey).flatMap(HoldKey.init(rawValue:)) ?? .default
         let storedHoldTime = defaults.object(forKey: Keys.holdTimeMilliseconds) as? Double ?? Self.defaultHoldTimeMilliseconds
         holdTimeMilliseconds = min(max(storedHoldTime, Self.holdTimeRange.lowerBound), Self.holdTimeRange.upperBound)
