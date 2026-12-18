@@ -1,0 +1,5 @@
+// Copy this file to Config/Local.xcconfig and fill in your team ID.
+// Find it with:
+//   security find-certificate -c "Apple Development" -p | openssl x509 -noout -subject
+// The value after "OU=" is your team ID (10 characters).
+DEVELOPMENT_TEAM = XXXXXXXXXX
